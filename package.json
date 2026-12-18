@@ -1,0 +1,33 @@
+{
+  "name": "cf-wrapped",
+  "version": "1.0.0",
+  "description": "A terminal replay of your Cloudflare activity",
+  "scripts": {
+    "test": "node --test",
+    "start": "node cli.js",
+    "atlas": "node atlas.js"
+  },
+  "keywords": [],
+  "type": "module",
+  "devDependencies": {
+    "d3-geo": "^3.1.2",
+    "prettier": "^3.10.3",
+    "topojson-client": "^3.1.0",
+    "world-atlas": "^2.0.2"
+  },
+  "bin": {
+    "cf-wrapped": "cli.js"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "files": [
+    "cli.js",
+    "art.js",
+    "story.js",
+    "data.js",
+    "screen.js",
+    "assets/land.bin",
+    "assets/cities.json"
+  ]
+}

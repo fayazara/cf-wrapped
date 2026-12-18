@@ -1,0 +1,163 @@
+import { readFileSync } from "node:fs";
+import { orange, blue, mint, gold, pink, ink, dim, palette } from "./screen.js";
+const land = readFileSync(new URL("./assets/land.bin", import.meta.url));
+export const cities = JSON.parse(
+  readFileSync(new URL("./assets/cities.json", import.meta.url)),
+);
+const { sin, cos, PI, abs, sqrt, atan2 } = Math,
+  rad = PI / 180;
+const spectrum = [
+  "201d46",
+  "38236c",
+  "67389d",
+  "ae478c",
+  "f35c61",
+  orange,
+  gold,
+  "fff2b4",
+];
+export function aurora(s, t, flip = false) {
+  const w = s.w * 2,
+    h = s.h * 4;
+  for (let x = 0; x < w; x++) {
+    const u = x / w,
+      a = sin(6 * u + t * 0.45),
+      b = cos(13 * u - t * 0.6);
+    const ridge = 0.68 + 0.066 * a + 0.035 * b + 0.019 * sin(u * 24 + t);
+    const flare = 0.55 + 0.2 * sin(u * 43 + 2 * a + t) + 0.1 * cos(u * 122 + t);
+    for (let y = 13; y < h - 12; y++) {
+      const v = y / h,
+        d = v - ridge;
+      const light =
+        Math.exp((-abs(d) * (d > 0 ? 32 : 10)) / flare) +
+        0.54 * Math.exp(-abs(d + 0.05 * sin(9 * u + t)) * 15) +
+        0.23 * Math.exp(-abs(d + 0.15 + 0.06 * b) * 23);
+      const k = Math.min(7, Math.floor(light * 5.8));
+      if (v > 0.51 || v < 0.28) {
+        const fade = v < 0.28 ? (0.28 - v) * 6 : (v - 0.51) * 10;
+        s.dot(
+          x,
+          y,
+          flip
+            ? [
+                "1b2446",
+                "26376e",
+                "3a59a4",
+                blue,
+                "59b7ef",
+                mint,
+                "a5ffdf",
+                ink,
+              ][k]
+            : spectrum[k],
+          Math.min(1, fade) * Math.min(0.96, light * 0.93 + 0.025),
+        );
+      }
+    }
+  }
+}
+export function globe(s, cx, cy, r, locations, t) {
+  const points = locations.map(([code]) => cities[code]).filter(Boolean);
+  const focus = points[0] || [20, 0];
+  const spin = focus[1] * rad + t * 0.24 - 0.68,
+    tilt = focus[0] * rad * 0.55;
+  const ct = cos(tilt),
+    st = sin(tilt);
+  // A tilted orbital track passes behind the globe and crosses the near side.
+  function orbit(front) {
+    for (let i = 0; i < 480; i++) {
+      const theta = (i * PI) / 240;
+      if (sin(theta) > 0 !== front) continue;
+      const x = r * 1.13 * cos(theta),
+        y = r * 0.31 * sin(theta);
+      const pulse = (theta + 2 * PI - ((t * 1.6) % (2 * PI))) % (2 * PI);
+      if (pulse < 0.24 || i % 4 === 0)
+        s.dot(
+          cx + x * 0.91 + y * 0.41,
+          cy - x * 0.41 + y * 0.91,
+          pulse < 0.24 ? gold : orange,
+        );
+    }
+  }
+  orbit(false);
+  for (let j = -r - 3; j <= r + 3; j++)
+    for (let i = -r - 3; i <= r + 3; i++) {
+      const x = i / r,
+        y = -j / r,
+        d = x * x + y * y,
+        X = cx + i,
+        Y = cy + j;
+      if (d > 1) {
+        if (d < 1 + 4 / r) s.dot(X, Y, blue, 0.37);
+        continue;
+      }
+      const z = sqrt(1 - d),
+        lat = Math.asin(y * ct + z * st) / rad,
+        lon = atan2(x, z * ct - y * st) + spin;
+      const a = ((Math.floor((lon / rad) * 2 + 360) % 720) + 720) % 720,
+        b = Math.floor(180 - lat * 2);
+      const dry = land[b * 90 + (a >> 3)] & (1 << (a % 8));
+      const shine = 0.5 + 0.38 * z + 0.21 * y - 0.25 * x;
+      const grid = abs(lat % 30) < 1.3 || abs((lon / rad) % 30) < 1.4;
+      s.dot(
+        X,
+        Y,
+        dry
+          ? shine > 0.92
+            ? "bed9ff"
+            : shine > 0.56
+              ? blue
+              : "555dc9"
+          : "354286",
+        dry ? shine : grid ? 0.39 : 0.05,
+      );
+    }
+  orbit(true);
+  for (let n = 0; n < Math.min(35, points.length); n++) {
+    const [lat, lon] = points[n].map(Number),
+      a = lat * rad,
+      b = lon * rad - spin;
+    const x = sin(b) * cos(a),
+      y = sin(a) * ct - cos(a) * cos(b) * st,
+      z = sin(a) * st + cos(a) * cos(b) * ct;
+    if (z < 0) continue;
+    const X = cx + x * r,
+      Y = cy - y * r;
+    if (n < 5)
+      for (let i = 0; i < 36; i++) {
+        const size = 2 + ((t * 4 + n * 2) % 7);
+        s.dot(
+          X + size * cos(i * 0.175),
+          Y + size * sin(i * 0.175),
+          orange,
+          0.6,
+        );
+      }
+    for (let i = -1; i <= 1; i++)
+      for (let j = -1; j <= 1; j++) s.dot(X + i, Y + j, n < 5 ? gold : orange);
+  }
+}
+export function ring(s, cx, cy, r, stack, t) {
+  const total = stack.reduce((a, [, n]) => a + n, 0);
+  for (let y = -r; y <= r; y++)
+    for (let x = -r; x <= r; x++) {
+      const d = Math.hypot(x, y) / r;
+      if (d < 0.64 || d > 1) continue;
+      let p = (atan2(x, -y) / (2 * PI) + 1) % 1;
+      if (p > Math.min(1, t * 1.4)) continue;
+      for (let k = 0; k < stack.length; k++) {
+        const part = stack[k][1] / total;
+        if (p < part) {
+          if (p > 0.009)
+            s.dot(
+              cx + x,
+              cy + y,
+              palette[k],
+              d > 0.94 || d < 0.69 ? 1 : 0.66 + 0.21 * sin(30 * p - t * 2),
+            );
+          break;
+        }
+        p -= part;
+      }
+    }
+}
