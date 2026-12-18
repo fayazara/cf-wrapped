@@ -2,7 +2,7 @@
 
 Where did your Workers run? Which one handled the most calls? What was your busiest day?
 
-Cloudflare Wrapped turns your account activity into an animated terminal recap with a rotating globe, dithered charts, and a final grid you can screenshot. It uses your existing [Cloudflare CLI](https://blog.cloudflare.com/cloudflare-cf-cli-launch/) session for read-only queries.
+Cloudflare Wrapped turns your account activity into an animated terminal recap. It uses your existing [Cloudflare CLI](https://blog.cloudflare.com/cloudflare-cf-cli-launch/) session for read-only queries.
 
 ![Global Reach with a dithered globe and the five busiest Cloudflare data centers ranked by estimated Worker invocations](assets/global-reach.png)
 
