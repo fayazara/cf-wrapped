@@ -290,3 +290,41 @@ export function headlineArt(p, top, index, http) {
     }
   }
 }
+
+// Small monochrome sprites, scaled to the available Braille dot grid.
+const productMarks = {
+  Workers: [
+    0x01f8, 0x03f0, 0x07e0, 0x0fc0, 0x1f80, 0x3f00, 0x7ffe, 0x7ffc, 0x03f8,
+    0x03f0, 0x07e0, 0x07c0, 0x0f80, 0x0f00, 0x0c00, 0x0800,
+  ],
+  D1: [
+    0x0ff0, 0x3ffc, 0x7ffe, 0x3ffc, 0x4ff2, 0x700e, 0x7ffe, 0x3ffc, 0x4ff2,
+    0x700e, 0x7ffe, 0x3ffc, 0x4ff2, 0x700e, 0x3ffc, 0x0ff0,
+  ],
+  KV: [
+    0x007c, 0x00fe, 0x01e7, 0x01c7, 0x01e7, 0x01ff, 0x03fe, 0x077c, 0x0e00,
+    0x1c00, 0x3800, 0x7700, 0xe700, 0xfe00, 0xf800, 0x7000,
+  ],
+  R2: [
+    0x0ff0, 0x7ffe, 0xe007, 0x7ffe, 0x3ffc, 0x3ffc, 0x399c, 0x399c, 0x1998,
+    0x1998, 0x1998, 0x1998, 0x0ff0, 0x0ff0, 0x07e0, 0x0000,
+  ],
+};
+export function productMark(s, name, top, height, color, t) {
+  const sprite = productMarks[name];
+  if (!sprite) return;
+  const size = Math.min(height * 4, s.w * 2 - 4);
+  for (let y = 0; y < size; y++)
+    for (let x = 0; x < size; x++) {
+      const row = sprite[Math.floor((16 * y) / size)];
+      if (row & (0x8000 >> Math.floor((16 * x) / size))) {
+        const gleam = Math.cos((7 * (x + y)) / size - 2 * t);
+        s.dot(
+          s.w - size / 2 + x,
+          top * 4 + y,
+          gleam > 0.97 ? ink : color,
+          0.78 + 0.2 * gleam,
+        );
+      }
+    }
+}

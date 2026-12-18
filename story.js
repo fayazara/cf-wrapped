@@ -11,7 +11,15 @@ import {
   palette,
   clean,
 } from "./screen.js";
-import { aurora, globe, ring, cities, cloud, headlineArt } from "./art.js";
+import {
+  aurora,
+  globe,
+  ring,
+  cities,
+  cloud,
+  headlineArt,
+  productMark,
+} from "./art.js";
 const num = (n) => n.toLocaleString("en-US");
 const short = (n) =>
   n.toLocaleString("en-US", { notation: "compact", maximumFractionDigits: 1 });
@@ -191,8 +199,6 @@ export function story(d) {
           .map(([name, n]) => name + " " + num(n))
           .join(", "),
       (s, t) => {
-        const x = Math.floor(s.w * 0.54),
-          y = Math.floor(s.h / 2) - 6;
         globe(
           s,
           s.w * 0.54,
@@ -201,10 +207,7 @@ export function story(d) {
           d.locations,
           t,
         );
-        s.big(y, String(d.locations.length), blue, x, s.w - x - 3);
-        s.text(x, y + 4, "Cloudflare data centers");
-        s.text(x, y + 6, "TOP COLOS  /  EST. CALLS", muted);
-        list(s, rows, t, x, y + 7, s.w - x - 4, 5, false);
+        reachPanel(s, d.locations, rows, t);
       },
     );
   }
@@ -269,26 +272,9 @@ export function story(d) {
       "CURRENT INVENTORY",
       d.stack.map(([name, n]) => name + " " + n).join(" · "),
       (s, t) => {
-        const x = Math.floor(s.w * 0.55),
-          y = Math.floor(s.h / 2) - 5;
-        ring(
-          s,
-          s.w * 0.55,
-          s.h * 2,
-          Math.floor(Math.min(s.w * 0.44, (s.h - 8) * 2)),
-          d.stack,
-          t,
-        );
-        s.text(
-          (s.w * 0.55 - String(resources).length) / 2,
-          s.h / 2,
-          String(resources),
-        );
-        s.text(x, y, "Your Cloudflare mix");
-        d.stack.forEach(([name, n], i) => {
-          s.text(x, y + 3 + i * 2, "██  " + name, palette[i]);
-          s.text(x + 17, y + 3 + i * 2, num(n));
-        });
+        const radius = Math.floor(Math.min(s.w * 0.44, (s.h - 8) * 2));
+        ring(s, s.w * 0.55, s.h * 2, radius, d.stack, t);
+        mixPanel(s, d.stack, resources, radius, t);
       },
     );
   }
@@ -452,12 +438,7 @@ function bento(
     }
     if (value != null)
       headlineArt(p, large ? 6 : strip >= 5 ? 3 : 2, i, d.http);
-    s.tile(
-      margin + x,
-      s.h < 22 ? 0 : 1,
-      p,
-      ["291913", "2a1325", "0c2525", "151b38"][i],
-    );
+    s.tile(margin + x, s.h < 22 ? 0 : 1, p, tileColors[[0, 3, 2, 1][i]]);
   });
   const column = (x, w, ratio, top, bottom) => {
     const h = Math.round((height - 1) * ratio);
@@ -641,4 +622,147 @@ function bento(
       " days reported",
     muted,
   );
+}
+
+const tileColors = ["291913", "151b38", "0c2525", "2a1325"];
+const percent = (n, total) =>
+  total ? ((100 * n) / total).toFixed(1) + "%" : "—";
+function meter(s, x, y, width, height, fraction, color, t) {
+  const end = width * 2 * fraction * ease(Math.max(0, t));
+  for (let i = 0; i < width * 2; i++)
+    for (let j = 0; j < height * 4 - 1; j++) {
+      const lit = i < end;
+      s.dot(
+        x * 2 + i,
+        y * 4 + j,
+        lit ? color : dim,
+        lit ? 0.76 + 0.17 * Math.cos(i * 0.24 - t * 3) : 0.36,
+      );
+    }
+}
+
+function reachPanel(s, locations, rows, t) {
+  const x = Math.floor(s.w * 0.54),
+    w = s.w - x - 4;
+  const total = sum(rows),
+    count = Math.min(5, rows.length);
+  const wide = w >= 44 && s.h >= 27;
+  const head = wide ? Math.min(10, Math.floor(s.h * 0.23)) : 6;
+  const stride = Math.min(6, Math.floor((s.h - 7 - head - 2) / count));
+  const y = Math.floor((s.h - head - 2 - count * stride) / 2);
+  if (wide) {
+    const width = Math.floor((w - 2) / 2);
+    [
+      [String(rows.length), "Data centers", blue, 1],
+      [short(total), "Est. invocations", mint, 2],
+    ].forEach(([value, label, color, tint], i) => {
+      const panel = new Screen(width, head),
+        top = Math.floor((head - 5) / 2);
+      panel.big(top, value, color);
+      panel.center(top + 4, label);
+      s.tile(x + i * (width + 2), y, panel, tileColors[tint]);
+    });
+  } else {
+    s.big(y, String(rows.length), blue, x, w);
+    s.text(x, y + 4, "Cloudflare data centers");
+  }
+  const titleY = y + head + (wide ? 1 : 0);
+  s.text(x, titleY, "TOP COLOS", muted);
+  const caption = wide ? "EST. CALLS    SHARE" : "EST. CALLS";
+  s.text(x + w - caption.length, titleY, caption, muted);
+  rows.slice(0, count).forEach(([city, n], i) => {
+    const line = titleY + (wide ? 2 : 1) + stride * i;
+    const label = wide
+      ? clean(locations[i][0]) + "   " + clean(city)
+      : clean(city);
+    const value = wide
+      ? num(n) + "   " + percent(n, total).padStart(6)
+      : short(n);
+    s.text(x, line, pad(i + 1), palette[i]);
+    s.text(x + 4, line, cut(label, w - value.length - 6));
+    s.text(x + w - value.length, line, value, ink);
+    if (stride >= 2)
+      meter(
+        s,
+        x,
+        line + 1,
+        w,
+        Math.max(1, stride - 2),
+        n / Math.max(1, rows[0][1]),
+        palette[i],
+        t - i * 0.07,
+      );
+  });
+}
+
+function mixPanel(s, stack, total, radius, t) {
+  const center = Math.floor(s.w * 0.275),
+    mid = Math.floor(s.h / 2);
+  // Leave room for all six label rows inside the donut's inner circle.
+  const available =
+    Math.floor(Math.sqrt(Math.max(0, (radius * 0.64) ** 2 - 14 ** 2))) - 2;
+  if (available >= Math.max(9, 6 * String(total).length - 1)) {
+    const label = new Screen(available, 6);
+    label.big(0, String(total), ink, null, available);
+    label.center(5, available >= 15 ? "TOTAL RESOURCES" : "RESOURCES", muted);
+    s.tile(center - Math.floor(available / 2), mid - 3, label, "090a17");
+  } else s.text(center - String(total).length / 2, mid, String(total));
+  const x = Math.floor(s.w * 0.55),
+    w = s.w - x - 4;
+  if (w < 41 || s.h < 29) {
+    const stride = Math.min(5, Math.floor((s.h - 9) / stack.length));
+    const y = Math.floor((s.h - stride * stack.length - 2) / 2);
+    s.text(x, y, "Your Cloudflare mix", muted);
+    stack.forEach(([name, n], i) => {
+      const line = y + 2 + i * stride,
+        value = num(n) + "  " + percent(n, total).padStart(6);
+      s.text(x, line, "▪ " + name, palette[i]);
+      s.text(x + w - value.length, line, value);
+      meter(
+        s,
+        x,
+        line + 1,
+        w,
+        Math.max(1, stride - 2),
+        n / total,
+        palette[i],
+        t,
+      );
+    });
+    return;
+  }
+  const gap = 2,
+    cols = Math.min(stack.length, 2),
+    rows = Math.ceil(stack.length / cols);
+  const width = Math.floor((w - gap * (cols - 1)) / cols);
+  const height = Math.min(21, Math.floor((s.h - 10 - gap * (rows - 1)) / rows));
+  const y = Math.floor((s.h - rows * height - (rows - 1) * gap) / 2);
+  const names = {
+    Workers: "Workers",
+    D1: "D1 databases",
+    KV: "KV namespaces",
+    R2: "R2 buckets",
+  };
+  stack.forEach(([name, n], i) => {
+    const p = new Screen(width, height),
+      color = palette[i];
+    const iconRows = height >= 14 ? height - 10 : height - 8;
+    if (iconRows >= 4)
+      productMark(p, name, height >= 14 ? 1 : 0.5, iconRows, color, t);
+    const top =
+      iconRows >= 4
+        ? height - (height >= 14 ? 8 : 7)
+        : Math.floor((height - 7) / 2);
+    p.big(top, String(n), color);
+    p.center(top + 4, names[name] || name);
+    p.center(top + 5, percent(n, total), color);
+    meter(p, 1, height - 1, width - 2, 1, n / total, color, t - i * 0.08);
+    const odd = i === stack.length - 1 && stack.length % 2;
+    s.tile(
+      x + (odd ? Math.floor((w - width) / 2) : (i % cols) * (width + gap)),
+      y + Math.floor(i / cols) * (height + gap),
+      p,
+      tileColors[i],
+    );
+  });
 }

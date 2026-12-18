@@ -1,3 +1,5 @@
+import { Screen } from "./screen.js";
+import { ring } from "./art.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { load, dates } from "./data.js";
@@ -153,4 +155,51 @@ test("each headline has its own dithered illustration and background", () => {
     }
     assert.equal(backgrounds.size, 4);
   }
+});
+test("wide inventory tiles preserve every dot of the donut", () => {
+  const index = book.slides.findIndex((s) => s.title === "THE MIX");
+  for (const [w, h] of [
+    [64, 20],
+    [105, 29],
+    [120, 36],
+    [202, 60],
+  ]) {
+    const s = frame(book, index, w, h, 2);
+    const reference = new Screen(w, h);
+    ring(
+      reference,
+      w * 0.55,
+      h * 2,
+      Math.floor(Math.min(w * 0.44, (h - 8) * 2)),
+      demo.stack,
+      2,
+    );
+    reference.chars.forEach((c, i) => {
+      if (c !== " ") assert.equal(s.chars[i], c);
+    });
+    const text = s.chars.join("");
+    assert.match(text, /51.1%/);
+    if (w >= 105)
+      for (const name of [
+        "Workers",
+        "D1 databases",
+        "KV namespaces",
+        "R2 buckets",
+      ])
+        assert.ok(text.includes(name));
+  }
+});
+test("wide reach ranks cities with shares of all reported invocations", () => {
+  const index = book.slides.findIndex((s) => s.title === "GLOBAL REACH");
+  const s = frame(book, index, 202, 60, 2);
+  const text = s.chars.join("");
+  for (const label of [
+    "Data centers",
+    "Est. invocations",
+    "SIN   Singapore",
+    "24.0%",
+    "LHR   London",
+    "9.0%",
+  ])
+    assert.ok(text.includes(label));
 });
