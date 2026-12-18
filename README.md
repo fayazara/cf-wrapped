@@ -6,7 +6,7 @@ Cloudflare Wrapped turns your account activity into an animated terminal recap. 
 
 ![Global Reach with a dithered globe and the five busiest Cloudflare data centers ranked by estimated Worker invocations](assets/global-reach.png)
 
-*All previews use fictional data.*
+*Every preview uses mock data from `--demo`. No live account data is shown.*
 
 ## Try it offline
 
@@ -17,6 +17,21 @@ git clone https://github.com/fayazara/cf-wrapped.git
 cd cf-wrapped
 node cli.js --demo
 ```
+
+## A sample recap
+
+In the demo, 48 Workers handled **1,033,776 estimated invocations** across 10 data centers. Singapore led with 24% of calls. The busiest Worker, `midnight-api`, handled 475,536 calls.
+
+The Mix shows how the demo account’s 94 resources break down across Workers, D1, KV, and R2.
+
+![The Mix showing 48 Workers, 14 D1 databases, 23 KV namespaces, and 9 R2 buckets](assets/the-mix.png)
+
+<details>
+<summary>Watch an accelerated demo</summary>
+
+![Animated terminal recap with charts, a globe, and a resource breakdown](assets/demo.gif)
+
+</details>
 
 ## See your own recap
 
@@ -43,13 +58,6 @@ Redirected output, `TERM=dumb`, and `NO_COLOR` also select text mode.
 | `s` | Jump to the share grid |
 | `r` | Replay from the beginning |
 | `q` | Quit |
-
-<details>
-<summary>Watch an accelerated demo</summary>
-
-![Animated terminal recap with charts, a globe, and a resource breakdown](assets/demo.gif)
-
-</details>
 
 ## Share your recap
 

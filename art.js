@@ -301,16 +301,44 @@ const productMarks = {
     0x0ff0, 0x3ffc, 0x7ffe, 0x3ffc, 0x4ff2, 0x700e, 0x7ffe, 0x3ffc, 0x4ff2,
     0x700e, 0x7ffe, 0x3ffc, 0x4ff2, 0x700e, 0x3ffc, 0x0ff0,
   ],
-  KV: [
-    0x007c, 0x00fe, 0x01e7, 0x01c7, 0x01e7, 0x01ff, 0x03fe, 0x077c, 0x0e00,
-    0x1c00, 0x3800, 0x7700, 0xe700, 0xfe00, 0xf800, 0x7000,
-  ],
   R2: [
     0x0ff0, 0x7ffe, 0xe007, 0x7ffe, 0x3ffc, 0x3ffc, 0x399c, 0x399c, 0x1998,
     0x1998, 0x1998, 0x1998, 0x0ff0, 0x0ff0, 0x07e0, 0x0000,
   ],
 };
+// Keep the key horizontal and fit its long blade independently of the square sprites.
+function keyMark(s, top, height, color, t) {
+  const width = Math.min(s.w * 2 - 6, Math.floor(height * 4 * 2.3));
+  const scale = width / 46;
+  for (let j = 0; j < height * 4; j++) {
+    const y = (j + 0.5 - height * 2) / scale;
+    for (let i = 0; i < width; i++) {
+      const x = (i + 0.5) / scale;
+      const radius = Math.hypot(x - 10, y);
+      const bow = radius <= 10 && Math.hypot(x - 6, y) > 3;
+      const teeth = Math.max(
+        0,
+        3 - Math.abs(x - 30),
+        2.4 - Math.abs(x - 37),
+        2 - Math.abs(x - 42),
+      );
+      const blade =
+        x >= 16 && y >= -3.5 + teeth && y <= 3.5 && x + Math.abs(y) <= 46;
+      const shoulder = x >= 20 && x <= 22 && Math.abs(y) < 5;
+      if (!bow && !blade && !shoulder) continue;
+      const groove = x > 17 && y > 0 && y < 1.5;
+      const shine = Math.cos(x * 0.25 - t * 2);
+      s.dot(
+        s.w - width / 2 + i,
+        top * 4 + j,
+        shine > 0.97 && !groove ? ink : color,
+        groove ? 0.2 : radius > 9 || blade ? 1 : 0.8 + 0.16 * shine,
+      );
+    }
+  }
+}
 export function productMark(s, name, top, height, color, t) {
+  if (name === "KV") return keyMark(s, top, height, color, t);
   const sprite = productMarks[name];
   if (!sprite) return;
   const size = Math.min(height * 4, s.w * 2 - 4);
