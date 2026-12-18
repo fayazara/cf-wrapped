@@ -1,33 +1,69 @@
 # Cloudflare Wrapped
 
-A terminal story about the Workers you built, where they ran, and what else you have on Cloudflare.
+Where did your Workers run? Which one handled the most calls? What was your busiest day?
 
-![Accelerated preview with fictional data](assets/demo.gif)
+Cloudflare Wrapped turns your account activity into an animated terminal recap with a rotating globe, dithered charts, and a final grid you can screenshot. It uses your existing [Cloudflare CLI](https://blog.cloudflare.com/cloudflare-cf-cli-launch/) session for read-only queries.
 
-## Run locally
+![Global Reach with a dithered globe and the five busiest Cloudflare data centers ranked by estimated Worker invocations](assets/global-reach.png)
 
-Use Node.js 22 or newer and a signed-in [Cloudflare cf CLI](https://blog.cloudflare.com/cloudflare-cf-cli-launch/). The included assets and Node built-ins are enough to run the app. For the animation, use a truecolor terminal with a Unicode font and at least 64 columns by 20 rows. Try 100 × 32.
+*All previews use fictional data.*
+
+## Try it offline
+
+With Node.js 22 or newer, you can run the demo without installing dependencies or signing in.
+
+```sh
+git clone https://github.com/fayazara/cf-wrapped.git
+cd cf-wrapped
+node cli.js --demo
+```
+
+## See your own recap
+
+Run this in the project directory with `cf` installed and signed in to the account you want to explore.
 
 ```sh
 npm start
-node cli.js --demo
-node cli.js --profile work --manual
-node cli.js --plain
 ```
 
-Use **←** and **→** to move, **Space** to pause or resume automatic advancement, **r** to replay, and **q** to quit. The last chapter stays open. Use `--manual` to present at your own pace. Redirected output, `TERM=dumb`, and `NO_COLOR` select text mode.
+Use a truecolor terminal with a Unicode font. The minimum size is 64 × 20. Try 148 × 46 for the full illustrations.
+
+| Command | What it does |
+| --- | --- |
+| `node cli.js --profile work` | Uses your existing `work` profile |
+| `node cli.js --manual` | Waits for you to advance each slide |
+| `node cli.js --plain` | Prints a text recap and lists unavailable data sources |
+
+Redirected output, `TERM=dumb`, and `NO_COLOR` also select text mode.
+
+| Key | Action |
+| --- | --- |
+| ← / → | Previous or next slide |
+| Space | Pause or resume automatic advancement |
+| `s` | Jump to the share grid |
+| `r` | Replay from the beginning |
+| `q` | Quit |
+
+<details>
+<summary>Watch an accelerated demo</summary>
+
+![Animated terminal recap with charts, a globe, and a resource breakdown](assets/demo.gif)
+
+</details>
 
 ## Share your recap
 
-Press **s** to jump to the last slide, or let the story finish. The grid stays still and hides the controls, account identifiers, and Worker names. It still shows your traffic, resource counts, and leading data center. Review these before sharing. Resize the terminal to around 144 × 42 for a wide screenshot. Use **←** to go back, **r** to replay, or **q** to exit.
+Press **s** to jump to the last slide, or let the story finish. The grid stays still and hides the controls, account identifiers, and Worker names. It still shows your traffic, resource counts, and leading data center. Review these before sharing.
 
 ![Share grid with fictional data](assets/share-demo.png)
 
-## What counts
+## How to read the numbers
+
+The recap combines three time frames. Traffic covers the last 30 complete UTC days, Worker creation dates cover this year to date, and inventory reflects what exists now.
 
 - Domains count zones visible to the selected account, including inactive zones. The grid shows current Workers, while the creation chart covers only current Workers created this year.
 - HTTP requests and data sent are estimates from `events.httpRequests` for client requests (`requestSource = 'eyeball'`). We weight counts and `edgeResponseBytes` by the sample interval. Data sent uses decimal units and covers HTTP responses to visitors. Internal requests and other product egress are excluded. The grid reports HTTP and Worker coverage separately because their available days can differ.
-- Traffic covers the previous 30 complete UTC days. The CLI runs three additional read-only Analytics SQL queries on `events.workersInvocations`, summing `sampleInterval` by date, data center, and script. These estimates cover Worker invocations, including non-HTTP triggers. A dot marks a day without a returned row. Rankings include up to 1,000 groups per query.
+- The CLI runs three additional read-only Analytics SQL queries on `events.workersInvocations`, summing `sampleInterval` by date, data center, and script. These estimates cover Worker invocations, including non-HTTP triggers. A dot marks a day without a returned row. Rankings include up to 1,000 groups per query.
 - The globe shows processing locations. It highlights up to 35 leading locations with known coordinates. It cannot tell you where visitors live.
 - Build season counts current Workers by their creation month this UTC year. Deleted Workers and redeployments are outside that count.
 - The mix counts current Workers, D1 databases, KV namespaces and R2 buckets in the default jurisdiction. Sources that fail or hit inventory limits are omitted. Use `--plain` to see which reads failed.
