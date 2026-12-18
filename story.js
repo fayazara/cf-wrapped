@@ -11,10 +11,22 @@ import {
   palette,
   clean,
 } from "./screen.js";
-import { aurora, globe, ring, cities } from "./art.js";
+import { aurora, globe, ring, cities, cloud, headlineArt } from "./art.js";
 const num = (n) => n.toLocaleString("en-US");
 const short = (n) =>
   n.toLocaleString("en-US", { notation: "compact", maximumFractionDigits: 1 });
+function bandwidth(bytes) {
+  if (bytes == null) return "—";
+  const units = ["B", "KB", "MB", "GB", "TB", "PB", "EB"];
+  let i = 0;
+  while (bytes >= 1000 && i < units.length - 1) {
+    bytes /= 1000;
+    i++;
+  }
+  return (
+    bytes.toLocaleString("en-US", { maximumFractionDigits: 2 }) + " " + units[i]
+  );
+}
 const date = (d) =>
   new Date(d).toLocaleDateString("en-US", {
     month: "short",
@@ -25,16 +37,15 @@ const sum = (rows) => rows.reduce((s, [, n]) => s + n, 0);
 const pad = (n) => String(n).padStart(2, "0");
 const cut = (s, n) => (s.length > n ? s.slice(0, n - 1) + "…" : s);
 const ease = (t) => 1 - (1 - Math.min(1, t * 1.25)) ** 3;
-function bars(s, series, t, color) {
-  const w = s.w - 8,
-    bottom = s.h - 7,
-    height = (s.h - 17) * 4,
+function bars(s, series, t, color, top = 11, bottom = s.h - 7, inset = 4) {
+  const w = s.w - inset * 2,
+    height = (bottom - top + 1) * 4,
     step = (w * 2) / series.length;
-  const max = Math.max(...series);
+  const max = Math.max(1, ...series.filter(Number.isFinite));
   for (let i = 0; i < series.length; i++) {
     const n = series[i],
-      x = 8 + step * i;
-    if (n == null) {
+      x = inset * 2 + step * i;
+    if (!Number.isFinite(n)) {
       s.put(x / 2, bottom, "·", muted);
       continue;
     }
@@ -92,8 +103,10 @@ export function story(d) {
     s.big(y, "WRAPPED");
     s.center(s.h - 4, "Your time on the edge", ink);
   });
+  const daily = d.days.map((day) => d.daily?.find(([k]) => day === k)?.[1]);
+  const [peak, n] =
+    d.daily?.reduce((a, b) => (a[1] > b[1] ? a : b), [null, 0]) ?? [];
   if (total) {
-    const [peak, n] = d.daily.reduce((a, b) => (a[1] > b[1] ? a : b));
     add(
       "THE PULSE",
       range,
@@ -107,12 +120,7 @@ export function story(d) {
       (s, t) => {
         s.big(4, short(Math.round(total * ease(t))), mint);
         s.center(8, num(total) + " estimated Worker invocations");
-        bars(
-          s,
-          d.days.map((day) => d.daily.find(([k]) => day === k)?.[1]),
-          t,
-          mint,
-        );
+        bars(s, daily, t, mint);
         s.text(4, s.h - 5, date(d.days[0]), muted);
         s.center(s.h - 5, "Peak  " + date(peak) + "  /  " + num(n), gold);
         s.text(
@@ -125,6 +133,47 @@ export function story(d) {
           s.center(9, d.daily.length + " days reported    · = no data", muted);
       },
     );
+  }
+  const requests = d.http?.reduce((a, r) => a + r.hits, 0);
+  const sent = d.http?.reduce((a, r) => a + r.bytes, 0);
+  const workers = d.stack.find(([key]) => key === "Workers")?.[1];
+  const domainLabel =
+    d.domains == null ? "Domains unavailable" : num(d.domains) + " domains";
+  if (d.http?.length || d.domains != null) {
+    const traffic = d.http?.length
+      ? num(requests) +
+        " estimated HTTP requests · " +
+        bandwidth(sent) +
+        " sent · " +
+        d.http.length +
+        " reporting days"
+      : "HTTP traffic unavailable";
+    add("AT THE EDGE", range, domainLabel + " today · " + traffic, (s, t) => {
+      if (!d.http?.length) {
+        cloud(s, 4, Math.floor((s.h - 10) / 2));
+        s.center(Math.floor(s.h / 2) + 1, domainLabel, orange);
+        s.center(Math.floor(s.h / 2) + 3, traffic, muted);
+        return;
+      }
+      s.big(4, short(Math.round(requests * ease(t))), orange);
+      s.center(8, num(requests) + " estimated HTTP requests");
+      s.center(
+        9,
+        bandwidth(sent) + " sent to visitors   /   " + domainLabel + " today",
+        gold,
+      );
+      bars(
+        s,
+        d.days.map((day) => d.http.find((r) => r.day === day)?.hits),
+        t,
+        orange,
+      );
+      s.center(
+        s.h - 5,
+        d.http.length + " HTTP reporting days   ·   dots mark missing days",
+        muted,
+      );
+    });
   }
   if (d.locations?.length) {
     const rows = d.locations.map(([code, n]) => [
@@ -187,9 +236,9 @@ export function story(d) {
     if (stamp?.startsWith(d.year + "-"))
       months[Number(stamp.slice(5, 7)) - 1]++;
   const births = months.reduce((a, b) => a + b, 0);
+  const names = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ");
+  const best = names[months.indexOf(Math.max(...months))];
   if (births) {
-    const names = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ");
-    const best = names[months.indexOf(Math.max(...months))];
     add(
       "BUILD SEASON",
       d.year + " TO DATE",
@@ -256,15 +305,20 @@ export function story(d) {
   add(
     "ENCORE",
     range,
-    resources || total ? signature : "No activity reported",
+    resources || total || requests || d.domains
+      ? signature
+      : "No activity reported",
     (s, t) => {
       aurora(s, t, true);
       const y = Math.floor(s.h * 0.34) - 2;
       s.center(y - 1, "C L O U D F L A R E    /    W R A P P E D", mint);
       s.big(y + 1, String(d.year));
-      if (resources || total) s.center(y + 5, "✦  " + signature + "  ✦", gold);
+      if (resources || total || requests || d.domains)
+        s.center(y + 5, "✦  " + signature + "  ✦", gold);
       const stats = [
         total && short(total) + " est. calls",
+        requests && short(requests) + " HTTP requests",
+        d.domains && domainLabel,
         d.locations?.length && d.locations.length + " colos",
         births && births + " born in " + d.year,
         resources && resources + " resources",
@@ -275,6 +329,27 @@ export function story(d) {
       );
     },
   );
+  slides.push({
+    title: "WRAPPED",
+    static: true,
+    draw: (s) =>
+      bento(s, d, {
+        intro,
+        requests,
+        sent,
+        workers,
+        range,
+        total,
+        resources,
+        daily,
+        peak,
+        n,
+        months,
+        best,
+        births,
+        signature,
+      }),
+  });
   return { slides, intro };
 }
 export function frame(book, index, w, h, t, paused = false) {
@@ -286,6 +361,7 @@ export function frame(book, index, w, h, t, paused = false) {
     return s;
   }
   slide.draw(s, t);
+  if (slide.static) return s;
   const label = "▰▰  cf wrapped   /   " + slide.title;
   s.text(3, 1, label, orange);
   s.text(w - slide.period.length - 3, 1, slide.period, muted);
@@ -304,13 +380,265 @@ export function frame(book, index, w, h, t, paused = false) {
       : paused
         ? "space play"
         : "space pause") +
-    "   q quit";
+    "   s grid   q quit";
   s.text(
     3,
     h - 2,
     pad(index + 1) + " / " + pad(slides.length) + "  " + intro,
     intro === "LIVE DATA" ? muted : gold,
   );
-  s.text(w - footer.length - 3, h - 2, footer, muted);
+  const controls = w < 72 ? "← → move   s grid   q quit" : footer;
+  s.text(w - controls.length - 3, h - 2, controls, muted);
   return s;
+}
+
+// A settled composition for screenshots. Never include account or script names.
+function bento(
+  s,
+  d,
+  {
+    intro,
+    requests,
+    sent,
+    workers,
+    range,
+    total,
+    resources,
+    daily,
+    peak,
+    n,
+    months,
+    best,
+    births,
+    signature,
+  },
+) {
+  const margin = s.w >= 100 ? 3 : 1,
+    gap = s.w >= 100 ? 2 : 1;
+  const strip =
+    s.h >= 40 ? 10 : s.h >= 30 ? 6 : s.h >= 26 ? 5 : s.h >= 24 ? 4 : 2;
+  const offset = strip + (s.h >= 22 ? 1 : 0);
+  const height = s.h - 2 - offset + (s.h < 22 ? 1 : 0),
+    width = s.w - margin * 2 - gap * 2;
+  const outer = Math.floor(width * 0.33),
+    middle = width - outer * 2;
+  const headline = [
+    ["Workers", workers, orange],
+    ["Domains", d.domains, pink],
+    ["HTTP requests", requests, mint],
+    ["Data sent", sent, blue],
+  ];
+  const span = (s.w - margin * 2 + gap) / 4;
+  headline.forEach(([label, value, color], i) => {
+    const x = Math.floor(i * span),
+      p = new Screen(Math.floor((i + 1) * span) - x - gap, strip);
+    const display =
+      value == null ? "—" : i === 3 ? bandwidth(value) : num(value);
+    let [digits, unit] =
+      i === 3 ? display.split(" ") : [value != null ? short(value) : "", ""];
+    if (unit && digits.length * 6 > p.w - 1)
+      digits = String(Math.round(Number(digits) * 10) / 10);
+    const large = strip >= 10 && value != null && digits.length * 6 <= p.w - 1;
+    if (large) {
+      p.big(1, digits, color, null, p.w - 2);
+      p.center(5, unit ? unit + " sent" : label);
+    } else {
+      p.center(
+        strip >= 5 ? 1 : 0,
+        display.length > p.w ? short(value) : display,
+        color,
+      );
+      p.center(strip >= 5 ? 2 : 1, label);
+    }
+    if (value != null)
+      headlineArt(p, large ? 6 : strip >= 5 ? 3 : 2, i, d.http);
+    s.tile(
+      margin + x,
+      s.h < 22 ? 0 : 1,
+      p,
+      ["291913", "2a1325", "0c2525", "151b38"][i],
+    );
+  });
+  const column = (x, w, ratio, top, bottom) => {
+    const h = Math.round((height - 1) * ratio);
+    for (const [y, rows, [tint, paint]] of [
+      [1, h, top],
+      [h + 2, height - h - 1, bottom],
+    ]) {
+      const panel = new Screen(w, rows);
+      paint(panel);
+      s.tile(x, y + offset - (s.h < 22 ? 1 : 0), panel, tint);
+    }
+  };
+  function metric(p, value, label, color) {
+    const large =
+      p.h >= 12 && value != null && short(value).length * 6 - 1 <= p.w - 2;
+    if (large) p.big(1, short(value), color, null, p.w - 2);
+    else p.center(1, value == null ? "—" : num(value), color);
+    const exact = large && value >= 1000 ? num(value) + " " : "";
+    p.center(
+      large ? 5 : 2,
+      exact.length + label.length < p.w ? exact + label : label,
+    );
+    return large ? 7 : 3;
+  }
+  column(
+    margin,
+    outer,
+    0.57,
+    [
+      "0d2026",
+      (p) => {
+        const start = metric(p, total, "Est. invocations", mint);
+        if (peak) {
+          const end = p.h - 4;
+          if (end >= start) bars(p, daily, 2, mint, start, end, 1);
+          p.center(
+            p.h - 3,
+            date(peak) + " · " + (num(n).length > p.w - 10 ? short(n) : num(n)),
+            gold,
+          );
+          p.center(p.h - 2, "Peak day", muted);
+        }
+      },
+    ],
+    [
+      "211326",
+      (p) => {
+        const start = metric(
+          p,
+          d.created ? births : null,
+          "New Workers · " + d.year,
+          pink,
+        );
+        if (births) {
+          if (p.h - 3 >= start) bars(p, months, 2, pink, start, p.h - 3, 1);
+          p.center(p.h - 2, best + " high · " + Math.max(...months), gold);
+        }
+      },
+    ],
+  );
+  column(
+    margin + outer + gap,
+    middle,
+    0.65,
+    [
+      "291525",
+      (p) => {
+        const large = p.w >= 43 && p.h >= 20;
+        const rows = Math.min(
+          Math.floor((p.w - 2) * 0.226),
+          Math.max(3, Math.floor(p.h * (large ? 0.23 : 0.29))),
+        );
+        const top = p.h >= 12 ? 1 : 0;
+        if (p.h >= 16) aurora(p, 1.6);
+        cloud(p, top, rows);
+        const y = top + rows + (p.h >= 18 ? 1 : 0);
+        p.center(y, "C L O U D F L A R E", ink);
+        if (large) {
+          p.big(y + 1, "WRAPPED", ink, null, p.w - 2);
+          p.center(y + 5, String(d.year), gold);
+        } else p.center(y + 1, "WRAPPED  " + d.year, gold);
+        p.center(p.h - 3, signature, ink);
+        p.center(p.h - 2, intro === "LIVE DATA" ? "✦" : intro, orange);
+      },
+    ],
+    [
+      "231a19",
+      (p) => {
+        const top = d.scripts?.[0]?.[1];
+        const percent = top ? Math.round((100 * top) / sum(d.scripts)) : 0;
+        const start = metric(p, top, "Top Worker calls", orange);
+        if (top) {
+          const width = 2 * (p.w - 4),
+            height = (p.h - 2 - start) * 4;
+          // Each stripe represents one of the five busiest Workers.
+          const ranked = d.scripts.slice(
+            0,
+            Math.min(5, Math.max(1, Math.floor(height / 3))),
+          );
+          for (const [i, [, hits]] of ranked.entries()) {
+            const stride = height / ranked.length;
+            for (let x = 0; x < width; x++)
+              for (let y = 0; y < Math.max(1, stride - 2); y++)
+                p.dot(
+                  x + 4,
+                  start * 4 + i * stride + y,
+                  x < (width * hits) / top ? palette[i] : dim,
+                  0.78,
+                );
+          }
+          p.center(p.h - 2, percent + "% of ranked calls", gold);
+        }
+      },
+    ],
+  );
+  column(
+    s.w - margin - outer,
+    outer,
+    0.53,
+    [
+      "111936",
+      (p) => {
+        const h = p.h - 4;
+        if (d.locations?.length)
+          globe(
+            p,
+            p.w,
+            h * 2,
+            Math.floor(Math.min(p.w * 0.84, h * 1.8)),
+            d.locations,
+            2,
+          );
+        p.center(p.h - 4, (d.locations?.length ?? "—") + " data centers", blue);
+        const [code, count] = d.locations?.[0] ?? [];
+        if (code)
+          p.center(
+            p.h - 2,
+            (p.w >= 28 ? "Top · " : "") +
+              clean(code) +
+              " · " +
+              short(count) +
+              " calls",
+            ink,
+          );
+      },
+    ],
+    [
+      "17182b",
+      (p) => {
+        const space = p.h - 7;
+        if (space >= 4 && resources)
+          ring(
+            p,
+            p.w,
+            space * 2,
+            Math.floor(Math.min(p.w * 0.8, space * 1.8)),
+            d.stack,
+            2,
+          );
+        p.center(
+          Math.max(0, space),
+          d.stack.length ? num(resources) + " resources" : "Inventory —",
+          ink,
+        );
+        const left = Math.max(1, Math.floor((p.w - 18) / 2));
+        d.stack.forEach(([key, v], i) => {
+          const row = p.h - 5 + i;
+          p.text(left, row, "▪ " + key, palette[i]);
+          p.text(p.w - left - num(v).length, row, num(v));
+        });
+      },
+    ],
+  );
+  s.center(
+    s.h - 1,
+    range +
+      "  ·  HTTP " +
+      (d.http?.length ?? "—") +
+      " / Workers " +
+      (d.daily?.length ?? "—") +
+      " days reported",
+    muted,
+  );
 }

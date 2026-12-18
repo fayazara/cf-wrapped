@@ -14,7 +14,7 @@ Use the current cf account for a read-only terminal replay.
   --plain      Print a text recap (automatic when piped)
   --help       Show this message
 
-Left/right to move, space to pause or play, r to replay, q to quit.`;
+s for the share grid, left/right to move, space to pause or play, r to replay, q to quit.`;
 async function main() {
   const { values } = parseArgs({
     options: {
@@ -69,7 +69,9 @@ async function main() {
       close();
       process.exit();
     });
+  let lastGridSize;
   function go(n) {
+    lastGridSize = undefined;
     index = Math.max(0, Math.min(book.slides.length - 1, n));
     start = performance.now();
     clock = 0;
@@ -84,7 +86,7 @@ async function main() {
       s.center(h / 2 - 1, "C L O U D F L A R E    /    W R A P P E D", orange);
       s.center(
         h / 2 + 1,
-        "Reading cf  " + "━".repeat(done) + "─".repeat(8 - done),
+        "Reading cf  " + "━".repeat(done) + "─".repeat(10 - done),
         muted,
       );
       return stdout.write(s.ansi());
@@ -93,6 +95,11 @@ async function main() {
     last = now;
     if (!paused && clock > 8500 && index < book.slides.length - 1)
       go(index + 1);
+    if (book.slides[index].static) {
+      const size = w + "x" + h;
+      if (lastGridSize === size) return;
+      lastGridSize = size;
+    }
     stdout.write(
       frame(book, index, w, h, Math.max(0, now - start) / 1000, paused).ansi(),
     );
@@ -108,6 +115,7 @@ async function main() {
       }
       if (!book) return;
       if (key === " ") paused = !paused;
+      if (key === "s") go(book.slides.length - 1);
       if (key === "r") go(0);
       if (["\x1b[C", "\r", "l", "n"].includes(key)) go(index + 1);
       if (["\x1b[D", "h", "p"].includes(key)) go(index - 1);

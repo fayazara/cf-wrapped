@@ -161,3 +161,132 @@ export function ring(s, cx, cy, r, stack, t) {
       }
     }
 }
+
+// Cloud silhouette and tapered cutout based on www.cloudflare.com/favicon.ico.
+// Coordinates are in the cropped mark's 84 by 38 design space.
+export function cloud(s, top, rows) {
+  const h = Math.min(rows * 4, Math.floor(((s.w - 2) * 2 * 38) / 84)),
+    w = Math.round((h * 84) / 38);
+  for (let j = 0; j < h; j++)
+    for (let i = 0; i < w; i++) {
+      const x = ((i + 0.5) * 84) / w,
+        y = ((j + 0.5) * 38) / h;
+      const circle = (a, b, r) => Math.hypot(x - a, y - b) <= r;
+      const right = x > 63 + (38 - y) * 0.32;
+      const gap = Math.max(0.85, 12 / h);
+      if (Math.abs(x - 63 - (38 - y) * 0.32) < gap) continue;
+      if (
+        right
+          ? !circle(67, 34, 17)
+          : !(
+              circle(45, 20, 20) ||
+              circle(21, 21, 9) ||
+              circle(14, 37, 14) ||
+              (y > 22 && x > 14)
+            )
+      )
+        continue;
+      if (
+        x > 22 &&
+        x < 76 &&
+        Math.abs(y - 28.5) <
+          Math.max(19 / h, 0.55 + 6 * Math.exp(-Math.abs(x - 66) / 4))
+      )
+        continue;
+      s.dot(
+        s.w - Math.floor(w / 2) + i,
+        top * 4 + j,
+        right ? gold : orange,
+        0.98 - (0.38 * y) / 38 + 0.09 * Math.sin(x * 0.25),
+      );
+    }
+}
+
+// Draw in the lower band of a headline tile, below the label.
+export function headlineArt(p, top, index, http) {
+  const padding = p.h >= 6 ? 2 : 0;
+  const w = p.w * 2,
+    h = (p.h - top) * 4 - padding;
+  if (h < 4) return;
+  const dot = (x, y, c, v) => {
+    if (y >= 0 && y < h) p.dot(x, top * 4 + padding + y, c, v);
+  };
+  if (index === 0) {
+    // Staggered isometric blocks with separately lit faces.
+    const side = Math.max(4, Math.round(Math.min(w / 10, h * 0.46)));
+    for (let row = 0; row < 3; row++) {
+      for (let cx = (row % 2) * side; cx < w + side; cx += side * 2) {
+        const cy = Math.round(
+          h * (0.42 + 0.31 * row + 0.14 * cos(cx * 0.22 + row)),
+        );
+        for (let dx = -side; dx < side; dx++) {
+          const edge = Math.floor((side - abs(dx)) / 2);
+          for (let j = -edge; j <= edge + side; j++) {
+            const face = j <= edge ? gold : dx < 0 ? orange : "aa4125";
+            dot(
+              cx + dx,
+              cy + j,
+              face,
+              j === -edge || j === edge ? 1 : j < edge ? 0.83 : 0.55,
+            );
+          }
+        }
+      }
+    }
+  } else if (index === 1) {
+    // Latitude and longitude on a rising wireframe globe.
+    const r = Math.min(w * 0.46, h * 1.85);
+    for (let x = 0; x < w; x++) {
+      const u = (x - w / 2) / r;
+      for (let y = 0; y < h; y++) {
+        const v = (r + 1 - y) / r,
+          z = 1 - u * u - v * v;
+        if (z < 0) {
+          if (z > -0.55) dot(x, y, "a44581", 0.23 * (1 + z / 0.55));
+          continue;
+        }
+        const lat = Math.asin(v * 0.88 + sqrt(z) * 0.475);
+        const lon = atan2(u, sqrt(z) * 0.88 - v * 0.475);
+        const grid = abs(sin(lat * 7)) < 0.19 || abs(sin(lon * 10)) < 0.22;
+        dot(
+          x,
+          y,
+          z < 0.09 ? "ffabd8" : grid ? pink : "922c65",
+          grid || z < 0.09 ? 1 : 0.4,
+        );
+      }
+    }
+  } else if (index === 2) {
+    if (!http?.length) return;
+    const max = Math.max(1, ...http.map((r) => r.hits));
+    for (let x = 0; x < w; x++) {
+      const t = (x / (w - 1)) * (http.length - 1),
+        i = Math.floor(t);
+      const a = http[i].hits,
+        b = http[i + 1]?.hits ?? a;
+      const y = Math.round((h - 1) * (1 - (a + (b - a) * (t - i)) / max));
+      for (let j = y; j < h; j++)
+        dot(
+          x,
+          j,
+          j <= y + 1 ? mint : "24a996",
+          j <= y + 1 ? 1 : 0.75 - ((j - y) / h) * 0.62,
+        );
+    }
+  } else {
+    // Layered ribbons with a bright leading edge.
+    for (let x = 0; x < w; x++) {
+      const u = x / w;
+      for (let k = 0; k < 6; k++) {
+        const y =
+          h *
+          (0.47 +
+            0.22 * sin(u * 7 + k * 0.53) +
+            0.12 * cos(12 * u - k * 0.36) +
+            k * 0.043);
+        dot(x, y, k === 0 ? "c2cdff" : k < 3 ? blue : "5757bb");
+        dot(x, y + 1, k < 2 ? blue : "5657a8", 0.52);
+      }
+    }
+  }
+}

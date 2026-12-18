@@ -122,11 +122,28 @@ export class Screen {
         }
     }
   }
+  tile(x, y, panel, tint) {
+    this.backgrounds ??= Array(this.w * this.h).fill(bg);
+    for (let j = 0; j < panel.h; j++)
+      for (let i = 0; i < panel.w; i++) {
+        const src = j * panel.w + i,
+          dest = (y + j) * this.w + x + i;
+        this.chars[dest] = panel.chars[src];
+        this.colors[dest] = panel.colors[src];
+        this.backgrounds[dest] = tint;
+      }
+  }
   ansi() {
     let out = "\x1b[0;48;2;9;10;23m",
-      last = "";
+      last = "",
+      backdrop = bg;
     for (let i = 0; i < this.chars.length; i++) {
       if (i % this.w === 0) out += "\x1b[" + (1 + i / this.w) + ";1H";
+      const fill = this.backgrounds?.[i] ?? bg;
+      if (fill !== backdrop) {
+        out += color(fill).replace("[38;", "[48;");
+        backdrop = fill;
+      }
       const c = this.chars[i],
         col = this.colors[i];
       if (c !== " " && last !== col) {
