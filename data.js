@@ -54,6 +54,8 @@ export async function load({
     }
   }
   const account = await read("analytics scope", async () => {
+    // A dry run only knows the account once a real command has cached it for this directory.
+    await cf(["workers", "scripts", "search", "--per-page", "1"]);
     const { url } = await cf(["workers", "scripts", "search", "--dry-run"]);
     const id = url.match(/\/accounts\/([a-f0-9]{32})\//)?.[1];
     if (!id) throw Error();
