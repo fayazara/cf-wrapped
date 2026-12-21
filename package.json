@@ -7,7 +7,12 @@
     "start": "node cli.js",
     "atlas": "node atlas.js"
   },
-  "keywords": [],
+  "keywords": [
+    "cloudflare",
+    "workers",
+    "cli",
+    "wrapped"
+  ],
   "type": "module",
   "devDependencies": {
     "d3-geo": "^3.1.2",
@@ -29,5 +34,13 @@
     "screen.js",
     "assets/land.bin",
     "assets/cities.json"
-  ]
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/fayazara/cf-wrapped.git"
+  },
+  "homepage": "https://github.com/fayazara/cf-wrapped#readme",
+  "bugs": {
+    "url": "https://github.com/fayazara/cf-wrapped/issues"
+  }
 }

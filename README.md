@@ -8,14 +8,18 @@ Cloudflare Wrapped turns your account activity into an animated terminal recap. 
 
 *Every preview uses mock data from `--demo`. No live account data is shown.*
 
-## Try it offline
+## Quick start
 
-With Node.js 22 or newer, you can run the demo without installing dependencies or signing in.
+With Node.js 22 or newer and the Cloudflare CLI (`cf`) signed in, run this from any directory.
 
 ```sh
-git clone https://github.com/fayazara/cf-wrapped.git
-cd cf-wrapped
-node cli.js --demo
+npx cf-wrapped
+```
+
+To preview the recap without a Cloudflare account, use the built-in demo. It uses fictional data and makes no Cloudflare API calls.
+
+```sh
+npx cf-wrapped --demo
 ```
 
 ## A sample recap
@@ -33,21 +37,15 @@ The Mix shows how the demo account’s 94 resources break down across Workers, D
 
 </details>
 
-## See your own recap
-
-Run this in the project directory with `cf` installed and signed in to the account you want to explore.
-
-```sh
-npm start
-```
+## Options and controls
 
 Use a truecolor terminal with a Unicode font. The minimum size is 64 × 20. Try 148 × 46 for the full illustrations.
 
 | Command | What it does |
 | --- | --- |
-| `node cli.js --profile work` | Uses your existing `work` profile |
-| `node cli.js --manual` | Waits for you to advance each slide |
-| `node cli.js --plain` | Prints a text recap and lists unavailable data sources |
+| `npx cf-wrapped --profile work` | Uses your existing `work` profile |
+| `npx cf-wrapped --manual` | Waits for you to advance each slide |
+| `npx cf-wrapped --plain` | Prints a text recap and lists unavailable data sources |
 
 Redirected output, `TERM=dumb`, and `NO_COLOR` also select text mode.
 
@@ -80,6 +78,12 @@ The recap combines three time frames. Traffic covers the last 30 complete UTC da
 The app passes the profile to `cf` and obtains the selected account ID from a dry run. It stores no account results on disk. The CLI manages its own authentication and cache. Live output includes Worker names. Use `--demo` for offline recordings with fictional data.
 
 ## Development
+
+```sh
+git clone https://github.com/fayazara/cf-wrapped.git
+cd cf-wrapped
+node cli.js --demo
+```
 
 Run `npm test` for offline checks. To regenerate the bundled map and city lookup, run `npm ci` and then `npm run atlas`. This uses [world-atlas](https://github.com/topojson/world-atlas) land geometry derived from [Natural Earth](https://www.naturalearthdata.com/) and [Cloudflare location data](https://speed.cloudflare.com/locations).
 
