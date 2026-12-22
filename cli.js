@@ -3,7 +3,7 @@ import { parseArgs } from "node:util";
 import { stdin, stdout } from "node:process";
 import { load } from "./data.js";
 import { story, frame } from "./story.js";
-import { Screen, orange, muted } from "./screen.js";
+import { Screen, orange, muted, clean } from "./screen.js";
 
 const help = `cf-wrapped [--demo] [--profile NAME] [--account ID] [--manual] [--plain]
 
@@ -71,6 +71,13 @@ async function main() {
       close();
       process.exit();
     });
+  let picker;
+  function chooseAccount(accounts) {
+    return new Promise((resolve) => {
+      picker = { accounts, selected: 0, resolve };
+      draw();
+    });
+  }
   let lastGridSize;
   function go(n) {
     lastGridSize = undefined;
@@ -85,6 +92,19 @@ async function main() {
       now = performance.now();
     if (!book) {
       const s = new Screen(w, h);
+      if (picker) {
+        const { accounts, selected } = picker;
+        const { name, id } = accounts[selected];
+        s.center(
+          h / 2 - 3,
+          "Choose an account  " + (selected + 1) + " / " + accounts.length,
+          orange,
+        );
+        s.center(h / 2 - 1, clean(name || "Unnamed").slice(0, w - 2));
+        s.center(h / 2, id, muted);
+        s.center(h / 2 + 2, "← → change   Enter select   q quit", muted);
+        return stdout.write(s.ansi());
+      }
       s.center(h / 2 - 1, "C L O U D F L A R E    /    W R A P P E D", orange);
       s.center(
         h / 2 + 1,
@@ -115,6 +135,19 @@ async function main() {
         close();
         process.exit();
       }
+      if (picker) {
+        const { selected, accounts, resolve } = picker;
+        const count = accounts.length;
+        if (key === "\r") {
+          picker = undefined;
+          resolve(accounts[selected].id);
+        } else if (["\x1b[A", "\x1b[D"].includes(key)) {
+          picker.selected = (selected + count - 1) % count;
+        } else if (["\x1b[B", "\x1b[C"].includes(key)) {
+          picker.selected = (selected + 1) % count;
+        }
+        return draw();
+      }
       if (!book) return;
       if (key === " ") paused = !paused;
       if (key === "s") go(book.slides.length - 1);
@@ -125,7 +158,9 @@ async function main() {
     });
     draw();
     timer = setInterval(draw, 66);
-    book = story(await load({ ...values, report: () => done++ }));
+    book = story(
+      await load({ ...values, chooseAccount, report: () => done++ }),
+    );
     last = performance.now();
     go(0);
     draw();

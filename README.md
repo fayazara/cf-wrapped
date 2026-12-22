@@ -65,7 +65,7 @@ Press **s** to jump to the last slide, or let the story finish. The grid stays s
 
 ## How to read the numbers
 
-The recap combines three time frames. Traffic covers the last 30 complete UTC days, Worker creation dates cover this year to date, and inventory reflects what exists now.
+The recap combines three time frames. Traffic covers the last 30 complete UTC days. Cloudflare retention limits can differ between HTTP and Worker analytics. Worker creation dates cover this year to date, and inventory reflects what exists now.
 
 - Domains count zones visible to the selected account, including inactive zones. The grid shows current Workers, while the creation chart covers only current Workers created this year.
 - HTTP requests and data sent are estimates from `events.httpRequests` for client requests (`requestSource = 'eyeball'`). We weight counts and `edgeResponseBytes` by the sample interval. Data sent uses decimal units and covers HTTP responses to visitors. Internal requests and other product egress are excluded. The grid reports HTTP and Worker coverage separately because their available days can differ.
@@ -75,7 +75,7 @@ The recap combines three time frames. Traffic covers the last 30 complete UTC da
 - The mix counts current Workers, D1 databases, KV namespaces and R2 buckets in the default jurisdiction. Sources that fail or hit inventory limits are omitted. Use `--plain` to see which reads failed.
 - The closing nickname is a playful local rule based on reach, creation count, product mix or a single active Worker.
 
-For multiple accounts, run `cf auth whoami` to find the ID, then use `npx cf-wrapped --account <ID>`. Add `--profile work` to both commands for a named profile. The flag overrides `CLOUDFLARE_ACCOUNT_ID` for this recap only. Otherwise the app uses the account selected by `cf` or the sole account returned by `cf auth whoami`.
+If a profile has multiple accounts and none is selected, use the arrow keys and Enter to choose one before the replay. For plain or piped output, run `cf auth whoami` to find the ID, then use `npx cf-wrapped --account <ID>`. Add `--profile work` to both commands for a named profile. The flag overrides `CLOUDFLARE_ACCOUNT_ID` for this recap only. Otherwise the app uses the account selected by `cf` or the sole account returned by `cf auth whoami`.
 
 The app passes the profile to `cf`. It stores no account results on disk. The CLI manages its own authentication and cache. Live output includes Worker names. Use `--demo` for offline recordings with fictional data.
 

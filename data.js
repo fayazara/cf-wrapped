@@ -8,6 +8,7 @@ export function dates(now) {
   return Array.from({ length: 30 }, (_, i) => iso(end + (i - 30) * day));
 }
 export async function load({
+  chooseAccount,
   account: requested = process.env.CLOUDFLARE_ACCOUNT_ID,
   profile,
   now = new Date(),
@@ -55,7 +56,7 @@ export async function load({
       report(label);
     }
   }
-  const account = await resolveAccount(requested, cf, read);
+  const account = await resolveAccount(requested, cf, read, chooseAccount);
   if (account) env.CLOUDFLARE_ACCOUNT_ID = account;
   async function query(sql) {
     const { data } = await cf([
@@ -162,26 +163,29 @@ export async function load({
     warnings,
   };
 }
-export async function resolveAccount(requested, cf, read) {
+export async function resolveAccount(requested, cf, read, chooseAccount) {
   const valid = /^[a-f0-9]{32}$/;
   if (requested != null) {
     if (!valid.test(requested))
       throw Error("Expected a 32-character Cloudflare account ID.");
     return requested;
   }
-  const ids = await read("account selection", async () => {
+  const choices = await read("account selection", async () => {
     const { url } = await cf(["workers", "scripts", "search", "--dry-run"]);
     const id = url.match(/\/accounts\/([a-f0-9]{32})\//)?.[1];
-    if (id) return [id];
+    if (id) return [{ id }];
     const { accounts } = await cf(["auth", "whoami"]);
-    if (!accounts?.length) throw Error();
-    return accounts.map((a) => a.id);
+    if (!accounts?.length || accounts.some((a) => !valid.test(a.id)))
+      throw Error();
+    return accounts;
   });
-  if (ids?.length > 1)
+  if (choices?.length > 1) {
+    if (chooseAccount) return chooseAccount(choices);
     throw Error(
       "Multiple Cloudflare accounts. Run cf auth whoami with the same profile, then pass --account <ID> to cf-wrapped.",
     );
-  return ids?.[0];
+  }
+  return choices?.[0].id;
 }
 function sample(days, year) {
   const daily = days.map((d, i) => [

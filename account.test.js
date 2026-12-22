@@ -22,6 +22,15 @@ test("require an explicit choice instead of using the first account", async () =
     resolveAccount(undefined, profile([first, second]), read),
     /--account/,
   );
+  assert.equal(
+    await resolveAccount(
+      undefined,
+      profile([first, second]),
+      read,
+      async (accounts) => accounts[1].id,
+    ),
+    second,
+  );
   assert.equal(await resolveAccount(second, assert.fail, read), second);
   await assert.rejects(
     resolveAccount("invalid", assert.fail, read),
