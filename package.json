@@ -1,6 +1,6 @@
 {
   "name": "cf-wrapped",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "A terminal replay of your Cloudflare activity",
   "scripts": {
     "test": "node --test",
