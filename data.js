@@ -9,6 +9,7 @@ export function dates(now) {
 }
 export async function load({
   profile,
+  execute = run,
   now = new Date(),
   demo = false,
   report = () => {},
@@ -18,7 +19,7 @@ export async function load({
   if (demo) return sample(days, year);
   const warnings = [];
   async function cf(args) {
-    const { stdout } = await run(
+    const { stdout } = await execute(
       "cf",
       [...args, ...(profile ? ["--profile", profile] : [])],
       { timeout: 22000, maxBuffer: 16 * 1024 * 1024 },
@@ -53,7 +54,7 @@ export async function load({
       report(label);
     }
   }
-  const account = await read("analytics scope", async () => {
+  const account = await read("domains", async () => {
     const { url } = await cf(["workers", "scripts", "search", "--dry-run"]);
     const id = url.match(/\/accounts\/([a-f0-9]{32})\//)?.[1];
     if (!id) throw Error();
@@ -61,17 +62,13 @@ export async function load({
   });
   async function query(sql) {
     const { data } = await cf([
-      "analytics",
       "sql",
-      "post",
-      "--scope-account-tag",
-      account,
-      "--time-range-start",
-      days[0] + "T00:00:00Z",
-      "--time-range-end",
-      days.at(-1) + "T23:59:59.999Z",
-      "--query",
+      "query",
       sql,
+      "--time-since",
+      days[0] + "T00:00:00Z",
+      "--time-until",
+      days.at(-1) + "T23:59:59.999Z",
     ]);
     return data;
   }
@@ -93,7 +90,6 @@ export async function load({
     return rows.map((r) => ({ day: r.day, hits: +r.hits, bytes: +r.bytes }));
   }
   function analytics(field, label) {
-    if (!account) return;
     return read(label, async () => {
       const data = await query(
         "SELECT " +
@@ -125,7 +121,7 @@ export async function load({
         if (buckets.length >= 1000) throw Error();
         return buckets.length;
       }),
-      account ? read("HTTP traffic", traffic) : undefined,
+      read("HTTP traffic", traffic),
       account
         ? read(
             "domains",
