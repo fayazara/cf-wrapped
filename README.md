@@ -10,11 +10,13 @@ Cloudflare Wrapped turns your account activity into an animated terminal recap. 
 
 ## Quick start
 
-With Node.js 22 or newer and the Cloudflare CLI (`cf`) signed in, run this from any directory.
+With Node.js 22 or newer and the Cloudflare CLI (`cf`) 1.3 or newer signed in, run this from any directory.
 
 ```sh
 npx cf-wrapped
 ```
+
+Traffic data is missing on older `cf` versions. Update with `npm install -g cf@latest`.
 
 To preview the recap without a Cloudflare account, use the built-in demo. It uses fictional data and makes no Cloudflare API calls.
 
