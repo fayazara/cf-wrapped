@@ -6,6 +6,7 @@ import { story, frame } from "./story.js";
 test("the closing grid includes traffic when cf leaves the dry-run account unresolved", async () => {
   const queries = [];
   const data = await load({
+    account: null,
     now: new Date("2026-12-22T02:00Z"),
     async execute(_, args) {
       let result = [];
