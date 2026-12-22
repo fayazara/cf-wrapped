@@ -35,6 +35,7 @@ test("the closing grid includes traffic when cf leaves the dry-run account unres
     },
   });
   assert.equal(queries.length, 4);
+  assert.deepEqual(data.warnings, ["domains"]);
   for (const args of queries) {
     assert.equal(args[1], "query");
     assert.deepEqual(args.slice(3), [

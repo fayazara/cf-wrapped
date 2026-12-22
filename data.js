@@ -54,7 +54,7 @@ export async function load({
       report(label);
     }
   }
-  const account = await read("analytics scope", async () => {
+  const account = await read("domains", async () => {
     const { url } = await cf(["workers", "scripts", "search", "--dry-run"]);
     const id = url.match(/\/accounts\/([a-f0-9]{32})\//)?.[1];
     if (!id) throw Error();
