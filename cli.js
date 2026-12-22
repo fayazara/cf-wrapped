@@ -5,11 +5,12 @@ import { load } from "./data.js";
 import { story, frame } from "./story.js";
 import { Screen, orange, muted } from "./screen.js";
 
-const help = `cf-wrapped [--demo] [--profile NAME] [--manual] [--plain]
+const help = `cf-wrapped [--demo] [--profile NAME] [--account ID] [--manual] [--plain]
 
 Use the current cf account for a read-only terminal replay.
   --demo       Use fictional data, entirely offline
   --profile    Pass an existing profile name to cf
+  --account    Select one Cloudflare account by ID
   --manual     Wait for arrow keys instead of advancing automatically
   --plain      Print a text recap (automatic when piped)
   --help       Show this message
@@ -19,6 +20,7 @@ async function main() {
   const { values } = parseArgs({
     options: {
       demo: { type: "boolean" },
+      account: { type: "string" },
       profile: { type: "string" },
       manual: { type: "boolean" },
       plain: { type: "boolean" },

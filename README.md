@@ -75,7 +75,9 @@ The recap combines three time frames. Traffic covers the last 30 complete UTC da
 - The mix counts current Workers, D1 databases, KV namespaces and R2 buckets in the default jurisdiction. Sources that fail or hit inventory limits are omitted. Use `--plain` to see which reads failed.
 - The closing nickname is a playful local rule based on reach, creation count, product mix or a single active Worker.
 
-The app passes the profile to `cf` and obtains the selected account ID from a dry run. It stores no account results on disk. The CLI manages its own authentication and cache. Live output includes Worker names. Use `--demo` for offline recordings with fictional data.
+For multiple accounts, run `cf auth whoami` to find the ID, then use `npx cf-wrapped --account <ID>`. Add `--profile work` to both commands for a named profile. The flag overrides `CLOUDFLARE_ACCOUNT_ID` for this recap only. Otherwise the app uses the account selected by `cf` or the sole account returned by `cf auth whoami`.
+
+The app passes the profile to `cf`. It stores no account results on disk. The CLI manages its own authentication and cache. Live output includes Worker names. Use `--demo` for offline recordings with fictional data.
 
 ## Development
 

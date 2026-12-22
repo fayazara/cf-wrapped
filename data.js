@@ -8,6 +8,7 @@ export function dates(now) {
   return Array.from({ length: 30 }, (_, i) => iso(end + (i - 30) * day));
 }
 export async function load({
+  account: requested = process.env.CLOUDFLARE_ACCOUNT_ID,
   profile,
   now = new Date(),
   demo = false,
@@ -17,11 +18,12 @@ export async function load({
     year = now.getUTCFullYear();
   if (demo) return sample(days, year);
   const warnings = [];
+  const env = { ...process.env };
   async function cf(args) {
     const { stdout } = await run(
       "cf",
       [...args, ...(profile ? ["--profile", profile] : [])],
-      { timeout: 22000, maxBuffer: 16 * 1024 * 1024 },
+      { env, timeout: 22000, maxBuffer: 16 * 1024 * 1024 },
     );
     return JSON.parse(stdout);
   }
@@ -53,12 +55,8 @@ export async function load({
       report(label);
     }
   }
-  const account = await read("analytics scope", async () => {
-    const { url } = await cf(["workers", "scripts", "search", "--dry-run"]);
-    const id = url.match(/\/accounts\/([a-f0-9]{32})\//)?.[1];
-    if (!id) throw Error();
-    return id;
-  });
+  const account = await resolveAccount(requested, cf, read);
+  if (account) env.CLOUDFLARE_ACCOUNT_ID = account;
   async function query(sql) {
     const { data } = await cf([
       "analytics",
@@ -163,6 +161,27 @@ export async function load({
     stack,
     warnings,
   };
+}
+export async function resolveAccount(requested, cf, read) {
+  const valid = /^[a-f0-9]{32}$/;
+  if (requested != null) {
+    if (!valid.test(requested))
+      throw Error("Expected a 32-character Cloudflare account ID.");
+    return requested;
+  }
+  const ids = await read("account selection", async () => {
+    const { url } = await cf(["workers", "scripts", "search", "--dry-run"]);
+    const id = url.match(/\/accounts\/([a-f0-9]{32})\//)?.[1];
+    if (id) return [id];
+    const { accounts } = await cf(["auth", "whoami"]);
+    if (!accounts?.length) throw Error();
+    return accounts.map((a) => a.id);
+  });
+  if (ids?.length > 1)
+    throw Error(
+      "Multiple Cloudflare accounts. Run cf auth whoami with the same profile, then pass --account <ID> to cf-wrapped.",
+    );
+  return ids?.[0];
 }
 function sample(days, year) {
   const daily = days.map((d, i) => [
