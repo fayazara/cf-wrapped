@@ -44,6 +44,7 @@ test("the closing grid includes traffic when cf leaves the dry-run account unres
       "2026-12-21T23:59:59.999Z",
     ]);
   }
+  assert.deepEqual(data.daily, [["2026-12-21", 123]]);
   assert.deepEqual(data.locations, [["AMS", 123]]);
   assert.deepEqual(data.scripts, [["private-worker", 123]]);
   const book = story(data);
