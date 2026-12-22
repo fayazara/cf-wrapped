@@ -170,7 +170,7 @@ export async function resolveAccount(requested, cf, read, chooseAccount) {
       throw Error("Expected a 32-character Cloudflare account ID.");
     return requested;
   }
-  const choices = await read("account selection", async () => {
+  const choices = await read("domains", async () => {
     const { url } = await cf(["workers", "scripts", "search", "--dry-run"]);
     const id = url.match(/\/accounts\/([a-f0-9]{32})\//)?.[1];
     if (id) return [{ id }];
